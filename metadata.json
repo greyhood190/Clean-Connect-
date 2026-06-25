@@ -1,0 +1,6 @@
+{
+  "name": "Clean Connect",
+  "description": "A Kenya-focused cleaning services marketplace connecting clients with verified professional cleaners.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

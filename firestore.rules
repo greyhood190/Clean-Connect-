@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: Is the user logged in
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Helper: Does request identity match user ID
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // Helper: Is the user a platform Admin
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.role == 'admin';
+    }
+
+    // Helper: Is the user a verified cleaner
+    function isCleaner() {
+      return isSignedIn() && request.auth.token.role == 'cleaner';
+    }
+
+    // --- Users Collection Rules ---
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(userId) || isAdmin();
+    }
+
+    // --- Cleaners Collection Rules ---
+    match /cleaners/{cleanerId} {
+      allow read: if isSignedIn();
+      // Allow cleaners to configure bios/rates, admins to verify status
+      allow write: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isSignedIn();
+    }
+
+    // --- Services Collection Rules ---
+    match /services/{serviceId} {
+      allow read: if true; // Publicly browse services starting prices
+      allow write: if isAdmin();
+    }
+
+    // --- Bookings Collection Rules ---
+    match /bookings/{bookingId} {
+      allow read: if isSignedIn() && (
+        resource.data.clientId == request.auth.uid || 
+        resource.data.cleanerId == request.auth.uid || 
+        isAdmin()
+      );
+      // Clients can create bookings; assigned cleaners can adjust statuses
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && (
+        resource.data.clientId == request.auth.uid || 
+        resource.data.cleanerId == request.auth.uid || 
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // --- Payments Collection Rules ---
+    match /payments/{paymentId} {
+      allow read: if isSignedIn() && (
+        resource.data.clientId == request.auth.uid || 
+        isAdmin()
+      );
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    // --- Reviews Collection Rules ---
+    match /reviews/{reviewId} {
+      allow read: if true; // Public reviews browsing
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.reviewerId;
+      allow update: if isSignedIn() && request.auth.uid == resource.data.reviewerId;
+      allow delete: if isAdmin();
+    }
+
+    // --- Earnings Collection Rules ---
+    match /earnings/{earningId} {
+      // Only the respective cleaner or administrators can view earnings logs
+      allow read: if isSignedIn() && (
+        resource.data.cleanerId == request.auth.uid || 
+        isAdmin()
+      );
+      allow write: if isAdmin();
+    }
+
+    // --- Notifications Collection Rules ---
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}
